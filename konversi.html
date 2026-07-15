@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Kertas Kerja — Konversi Dokumen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F2EFE6;
+    --paper-dim:#E7E1D0;
+    --card:#FBFAF5;
+    --ink:#24262B;
+    --muted:#726F63;
+    --line:#DED8C6;
+    --teal:#2F6E62;
+    --teal-dark:#204B43;
+    --red:#B23A2E;
+    --nav-h:64px;
+    --bar-h:68px;
+    --safe-b:env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%;}
+  body{
+    background:var(--paper-dim);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex; justify-content:center;
+  }
+
+  .shell{
+    width:100%; max-width:460px; min-height:100vh;
+    background:var(--paper);
+    position:relative; overflow-x:hidden;
+    display:flex; flex-direction:column;
+  }
+  @media (min-width:640px){
+    body{align-items:center; padding:28px 0;}
+    .shell{min-height:860px; max-height:860px; border-radius:28px; box-shadow:0 30px 60px -20px rgba(36,38,43,0.35); border:1px solid var(--line);}
+  }
+
+  /* ---------- TOP BAR ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:20;
+    background:var(--paper); border-bottom:1px solid var(--line);
+    padding:14px 18px 12px; display:flex; align-items:center; gap:12px;
+  }
+  .brand-badge{
+    width:34px; height:34px; border-radius:9px; background:var(--ink);
+    color:var(--paper); display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace; font-weight:700; font-size:15px; flex-shrink:0;
+  }
+  .topbar-text{flex:1; min-width:0;}
+  .topbar-title{font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:16px; line-height:1.2;}
+  .topbar-sub{font-size:11.5px; color:var(--muted); margin-top:1px; display:flex; align-items:center; gap:5px;}
+  .topbar-sub .dot{width:5px; height:5px; border-radius:50%; background:var(--teal); flex-shrink:0;}
+
+  /* ---------- SCREENS ---------- */
+  .screens{flex:1; overflow-y:auto; padding-bottom:calc(var(--bar-h) + var(--nav-h) + var(--safe-b) + 24px);}
+  .screen{display:none; padding:20px 18px 8px; animation:fadeUp .25s ease;}
+  .screen.active{display:block;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .screen-desc{font-size:13.5px; color:var(--muted); line-height:1.55; margin:0 0 18px;}
+  .screen-desc b{color:var(--ink); font-weight:600;}
+
+  /* ---------- DROPZONE ---------- */
+  .dropzone{
+    border:1.5px dashed var(--line); border-radius:16px; padding:34px 18px;
+    text-align:center; background:var(--card);
+    transition:border-color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .dropzone.drag{border-color:var(--teal); background:rgba(47,110,98,0.07);}
+  .dropzone:active{transform:scale(.98);}
+  .dz-icon{
+    width:46px; height:46px; margin:0 auto 12px; border-radius:50%;
+    background:var(--paper-dim); display:flex; align-items:center; justify-content:center;
+    color:var(--teal-dark);
+  }
+  .dz-icon svg{width:22px; height:22px;}
+  .dz-main{font-size:14.5px; font-weight:600;}
+  .dz-sub{font-size:12px; color:var(--muted); margin-top:3px;}
+  input[type=file]{display:none;}
+
+  .pickrow{display:flex; gap:10px; margin-top:12px;}
+  .pickbtn{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
+    border:1px solid var(--line); background:var(--card); border-radius:12px;
+    padding:12px 10px; font-size:13px; font-weight:600; color:var(--ink); cursor:pointer;
+  }
+  .pickbtn svg{width:16px; height:16px; flex-shrink:0;}
+  .pickbtn:active{transform:scale(.97); background:var(--paper-dim);}
+
+  /* ---------- FILE LIST ---------- */
+  .filelist{list-style:none; margin:16px 0 0; padding:0; display:flex; flex-direction:column; gap:8px;}
+  .filelist li{
+    display:flex; align-items:center; gap:10px;
+    border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+    background:var(--card); font-size:13px;
+  }
+  .filelist li .ficon{
+    width:30px; height:30px; border-radius:8px; background:var(--paper-dim); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; color:var(--teal-dark);
+  }
+  .filelist li .ficon svg{width:15px; height:15px;}
+  .filelist li .fmeta{flex:1; min-width:0;}
+  .filelist li .fname{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500;}
+  .filelist li .fsize{font-size:11px; color:var(--muted); font-family:'IBM Plex Mono', monospace;}
+  .filelist li .fbtns{display:flex; gap:2px; flex-shrink:0;}
+  .filelist li button{
+    border:none; background:none; cursor:pointer; width:26px; height:26px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:14px;
+  }
+  .filelist li button:active{background:var(--paper-dim);}
+  .filelist li button.rm{color:var(--red);}
+
+  /* ---------- FIELDS ---------- */
+  .checkline{display:flex; align-items:center; gap:9px; font-size:13.5px; margin-top:16px; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:12px;}
+  .checkline input{width:18px; height:18px; accent-color:var(--teal);}
+  .rangebox{display:flex; gap:10px; margin-top:14px;}
+  .field{flex:1; display:flex; flex-direction:column; gap:6px;}
+  .field label{font-size:11px; color:var(--muted); font-family:'IBM Plex Mono', monospace; letter-spacing:.03em;}
+  .field input[type=number]{
+    width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px;
+    font-family:'IBM Plex Sans'; font-size:15px; background:var(--card);
+  }
+
+  /* ---------- STATUS / GRID ---------- */
+  .status{
+    margin-top:16px; font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted);
+    display:flex; align-items:center; gap:8px; min-height:16px;
+  }
+  .status.err{color:var(--red);}
+  .spinner{
+    width:13px; height:13px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--teal);
+    animation:spin .7s linear infinite; flex-shrink:0; display:none;
+  }
+  .status.loading .spinner{display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .imggrid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px;}
+  .imggrid a{display:block; border:1px solid var(--line); border-radius:10px; overflow:hidden; text-decoration:none; background:var(--card);}
+  .imggrid img{width:100%; aspect-ratio:3/4; object-fit:cover; display:block;}
+  .imggrid .lbl{font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--muted); text-align:center; padding:5px 2px;}
+  .imggrid a.plain{aspect-ratio:3/4; display:flex; align-items:center; justify-content:center; font-size:22px;}
+
+  /* ---------- ACTION BAR (sticky above bottom nav) ---------- */
+  .action-bar{
+    position:fixed; left:50%; transform:translateX(-50%);
+    bottom:calc(var(--nav-h) + var(--safe-b)); width:100%; max-width:460px;
+    background:linear-gradient(180deg, rgba(242,239,230,0) 0%, var(--paper) 35%);
+    padding:14px 18px 14px; z-index:15;
+  }
+  .btn-primary{
+    width:100%; font-family:'IBM Plex Mono', monospace; font-weight:700; font-size:14.5px;
+    background:var(--ink); color:var(--paper); border:none; border-radius:14px;
+    padding:16px; cursor:pointer; letter-spacing:.02em;
+    box-shadow:0 8px 18px -8px rgba(36,38,43,0.5);
+    transition:background .15s ease, transform .1s ease;
+  }
+  .btn-primary:active:not(:disabled){transform:scale(.97);}
+  .btn-primary:disabled{background:var(--line); color:var(--muted); box-shadow:none; cursor:not-allowed;}
+
+  /* ---------- BOTTOM NAV ---------- */
+  .bottom-nav{
+    position:fixed; left:50%; transform:translateX(-50%);
+    bottom:0; width:100%; max-width:460px; height:calc(var(--nav-h) + var(--safe-b));
+    padding-bottom:var(--safe-b);
+    background:var(--card); border-top:1px solid var(--line);
+    display:flex; z-index:16;
+  }
+  .nav-btn{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; border:none; background:none; cursor:pointer; color:var(--muted); position:relative;
+  }
+  .nav-btn svg{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+  .nav-btn span{font-size:10px; font-weight:600; font-family:'IBM Plex Sans';}
+  .nav-btn.active{color:var(--teal-dark);}
+  .nav-btn.active::before{
+    content:''; position:absolute; top:6px; width:26px; height:26px; border-radius:9px;
+    background:rgba(47,110,98,0.12); z-index:-1;
+  }
+
+  /* ---------- SHEET ---------- */
+  .sheet-overlay{
+    position:fixed; inset:0; background:rgba(36,38,43,0.42); opacity:0; pointer-events:none;
+    transition:opacity .2s ease; z-index:30;
+  }
+  .sheet-overlay.open{opacity:1; pointer-events:auto;}
+  .sheet{
+    position:fixed; left:50%; transform:translate(-50%, 100%);
+    bottom:0; width:100%; max-width:460px;
+    background:var(--card); border-radius:22px 22px 0 0;
+    padding:28px 24px calc(28px + var(--safe-b));
+    z-index:31; transition:transform .32s cubic-bezier(.2,.9,.3,1);
+    text-align:center; box-shadow:0 -20px 50px -10px rgba(36,38,43,0.3);
+    max-height:78vh; overflow-y:auto;
+  }
+  .sheet.open{transform:translate(-50%, 0);}
+  .sheet-handle{width:36px; height:4px; border-radius:3px; background:var(--line); margin:0 auto 18px;}
+  .stamp-wrap{width:84px; height:84px; margin:0 auto 14px; opacity:0; transform:scale(2.4) rotate(-18deg);}
+  .stamp-wrap.play{animation:stampDown .5s cubic-bezier(.2,1.6,.4,1) forwards;}
+  @keyframes stampDown{
+    0%{opacity:0; transform:scale(2.6) rotate(-20deg);}
+    60%{opacity:1; transform:scale(.9) rotate(-7deg);}
+    80%{transform:scale(1.05) rotate(-9deg);}
+    100%{opacity:1; transform:scale(1) rotate(-8deg);}
+  }
+  .stamp-svg .ring{fill:none; stroke:var(--red);}
+  .stamp-svg .ring-outer{stroke-width:4;}
+  .stamp-svg .ring-inner{stroke-width:2;}
+  .stamp-svg text{fill:var(--red); font-family:'IBM Plex Mono', monospace; font-size:13.5px; font-weight:700; letter-spacing:2px;}
+  .stamp-svg .check{stroke:var(--red); stroke-width:7; fill:none; stroke-linecap:round; stroke-linejoin:round;}
+  .sheet-title{font-family:'IBM Plex Mono', monospace; font-weight:700; font-size:18px;}
+  .sheet-sub{font-size:13px; color:var(--muted); margin-top:6px; word-break:break-word;}
+  .sheet-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:18px; text-align:left;}
+  .sheet-grid a{display:block; border:1px solid var(--line); border-radius:10px; overflow:hidden; text-decoration:none; background:var(--paper);}
+  .sheet-grid img{width:100%; aspect-ratio:3/4; object-fit:cover; display:block;}
+  .sheet-grid .lbl{font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--muted); text-align:center; padding:4px 2px;}
+  .sheet-close{
+    margin-top:22px; width:100%; background:var(--ink); color:var(--paper); border:none; border-radius:14px;
+    padding:14px; font-family:'IBM Plex Mono', monospace; font-weight:700; font-size:13.5px; cursor:pointer;
+  }
+  .sheet-close:active{transform:scale(.97);}
+
+  a, button{-webkit-tap-highlight-color:transparent;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="topbar">
+    <div class="brand-badge">K</div>
+    <div class="topbar-text">
+      <div class="topbar-title" id="topbarTitle">PDF → Word</div>
+      <div class="topbar-sub"><span class="dot"></span> Diproses di perangkat, tanpa unggah</div>
+    </div>
+  </header>
+
+  <div class="screens">
+
+    <!-- PDF -> WORD -->
+    <section class="screen active" id="scr-pdf2word">
+      <p class="screen-desc">Ambil teks dari PDF dan susun ulang menjadi dokumen <b>.doc</b> yang siap dibuka di Word.</p>
+      <div class="dropzone" id="dz-p2w">
+        <div class="dz-icon">${ICON_DOC}</div>
+        <div class="dz-main">Ketuk untuk pilih PDF</div>
+        <div class="dz-sub">atau seret berkas ke sini</div>
+      </div>
+      <input type="file" id="in-p2w" accept="application/pdf">
+      <ul class="filelist" id="list-p2w"></ul>
+      <div class="status" id="status-p2w"><span class="spinner"></span><span class="txt"></span></div>
+    </section>
+
+    <!-- PDF -> IMAGE -->
+    <section class="screen" id="scr-pdf2img">
+      <p class="screen-desc">Render setiap halaman PDF menjadi gambar PNG resolusi tinggi.</p>
+      <div class="dropzone" id="dz-p2i">
+        <div class="dz-icon">${ICON_DOC}</div>
+        <div class="dz-main">Ketuk untuk pilih PDF</div>
+        <div class="dz-sub">atau seret berkas ke sini</div>
+      </div>
+      <input type="file" id="in-p2i" accept="application/pdf">
+      <ul class="filelist" id="list-p2i"></ul>
+      <div class="status" id="status-p2i"><span class="spinner"></span><span class="txt"></span></div>
+    </section>
+
+    <!-- IMAGE -> PDF -->
+    <section class="screen" id="scr-img2pdf">
+      <p class="screen-desc">Gabungkan foto atau gambar menjadi satu PDF, satu gambar per halaman.</p>
+      <div class="dropzone" id="dz-i2p">
+        <div class="dz-icon">${ICON_IMG}</div>
+        <div class="dz-main">Ketuk untuk pilih gambar</div>
+        <div class="dz-sub">bisa lebih dari satu, urut sesuai pilihan</div>
+      </div>
+      <input type="file" id="in-i2p" accept="image/png,image/jpeg" multiple>
+      <div class="pickrow">
+        <button class="pickbtn" id="cam-i2p">${ICON_CAMERA}Ambil Foto</button>
+        <button class="pickbtn" id="gal-i2p">${ICON_IMG}Dari Galeri</button>
+      </div>
+      <input type="file" id="in-i2p-cam" accept="image/*" capture="environment">
+      <ul class="filelist" id="list-i2p"></ul>
+      <div class="status" id="status-i2p"><span class="spinner"></span><span class="txt"></span></div>
+    </section>
+
+    <!-- MERGE -->
+    <section class="screen" id="scr-merge">
+      <p class="screen-desc">Satukan beberapa PDF menjadi satu berkas, sesuai urutan pada daftar.</p>
+      <div class="dropzone" id="dz-mg">
+        <div class="dz-icon">${ICON_LAYERS}</div>
+        <div class="dz-main">Ketuk untuk pilih PDF</div>
+        <div class="dz-sub">pilih minimal dua berkas</div>
+      </div>
+      <input type="file" id="in-mg" accept="application/pdf" multiple>
+      <ul class="filelist" id="list-mg"></ul>
+      <div class="status" id="status-mg"><span class="spinner"></span><span class="txt"></span></div>
+    </section>
+
+    <!-- SPLIT -->
+    <section class="screen" id="scr-split">
+      <p class="screen-desc">Ambil rentang halaman tertentu dari PDF, atau pecah menjadi satu berkas per halaman.</p>
+      <div class="dropzone" id="dz-sp">
+        <div class="dz-icon">${ICON_SCISSORS}</div>
+        <div class="dz-main">Ketuk untuk pilih PDF</div>
+        <div class="dz-sub">atau seret berkas ke sini</div>
+      </div>
+      <input type="file" id="in-sp" accept="application/pdf">
+      <ul class="filelist" id="list-sp"></ul>
+      <label class="checkline"><input type="checkbox" id="chk-sp"> Pecah menjadi satu berkas per halaman</label>
+      <div class="rangebox" id="range-sp">
+        <div class="field"><label>DARI HAL.</label><input type="number" id="from-sp" min="1" value="1"></div>
+        <div class="field"><label>SAMPAI HAL.</label><input type="number" id="to-sp" min="1" value="1"></div>
+      </div>
+      <div class="status" id="status-sp"><span class="spinner"></span><span class="txt"></span></div>
+    </section>
+
+  </div>
+
+  <div class="action-bar">
+    <button class="btn-primary" id="mainActionBtn" disabled>Pilih berkas dahulu</button>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tool="pdf2word">${ICON_DOC}<span>PDF→Word</span></button>
+    <button class="nav-btn" data-tool="pdf2img">${ICON_IMG}<span>PDF→Foto</span></button>
+    <button class="nav-btn" data-tool="img2pdf">${ICON_STACK}<span>Foto→PDF</span></button>
+    <button class="nav-btn" data-tool="merge">${ICON_LAYERS}<span>Gabung</span></button>
+    <button class="nav-btn" data-tool="split">${ICON_SCISSORS}<span>Pisah</span></button>
+  </nav>
+
+  <div class="sheet-overlay" id="sheetOverlay"></div>
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div class="stamp-wrap" id="sheetStamp"></div>
+    <div class="sheet-title" id="sheetTitle">Selesai!</div>
+    <div class="sheet-sub" id="sheetSub">—</div>
+    <div class="sheet-grid" id="sheetGrid" style="display:none;"></div>
+    <button class="sheet-close" id="sheetCloseBtn">Tutup</button>
+  </div>
+
+</div>
+
+<template id="stamp-template">
+  <svg class="stamp-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    <circle class="ring ring-outer" cx="60" cy="60" r="52"/>
+    <circle class="ring ring-inner" cx="60" cy="60" r="43"/>
+    <path class="check" d="M40,62 L53,75 L82,44"/>
+    <defs><path id="arcTop" d="M 14 66 A 46 46 0 0 1 106 66"/></defs>
+    <text><textPath href="#arcTop" startOffset="50%" text-anchor="middle">SELESAI</textPath></text>
+  </svg>
+</template>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+/* ---------- utility ---------- */
+function escapeHtml(str){ return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function baseName(name){ return name.replace(/\.[^/.]+$/, ''); }
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+}
+function setStatus(id, text, mode){
+  const el = document.getElementById(id);
+  el.querySelector('.txt').textContent = text || '';
+  el.classList.toggle('err', mode === 'err');
+  el.classList.toggle('loading', mode === 'loading');
+}
+function fmtSize(bytes){ return (bytes/1024).toFixed(0) + ' KB'; }
+
+/* ---------- icons (rendered as text, referenced via ICON_* placeholders above) ---------- */
+const ICONS = {
+  doc: `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></svg>`,
+  img: `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5.5-5.5-4 4-3-3L3 17"/></svg>`,
+  stack: `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="14" rx="3"/><path d="M8 4.5h11a2 2 0 0 1 2 2V17"/></svg>`,
+  layers: `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>`,
+  scissors: `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><line x1="8.5" y1="7.5" x2="19" y2="18"/><line x1="8.5" y1="16.5" x2="19" y2="6"/></svg>`,
+  camera: `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>`
+};
+document.querySelectorAll('.dz-icon, .pickbtn, .nav-btn').forEach(el=>{
+  el.innerHTML = el.innerHTML
+    .replace('${ICON_DOC}', ICONS.doc)
+    .replace('${ICON_IMG}', ICONS.img)
+    .replace('${ICON_STACK}', ICONS.stack)
+    .replace('${ICON_LAYERS}', ICONS.layers)
+    .replace('${ICON_SCISSORS}', ICONS.scissors)
+    .replace('${ICON_CAMERA}', ICONS.camera);
+});
+
+/* ---------- sheet (bottom sheet) ---------- */
+const sheetOverlay = document.getElementById('sheetOverlay');
+const sheetEl = document.getElementById('sheet');
+function openSheet({title, sub, gridNode}){
+  document.getElementById('sheetTitle').textContent = title;
+  document.getElementById('sheetSub').textContent = sub;
+  const gridEl = document.getElementById('sheetGrid');
+  gridEl.innerHTML = '';
+  if(gridNode){ gridEl.appendChild(gridNode); gridEl.style.display = 'grid'; }
+  else{ gridEl.style.display = 'none'; }
+  sheetOverlay.classList.add('open');
+  sheetEl.classList.add('open');
+  const stampHolder = document.getElementById('sheetStamp');
+  stampHolder.innerHTML = '';
+  stampHolder.appendChild(document.getElementById('stamp-template').content.cloneNode(true));
+  stampHolder.classList.remove('play');
+  void stampHolder.offsetWidth;
+  stampHolder.classList.add('play');
+}
+function closeSheet(){
+  sheetOverlay.classList.remove('open');
+  sheetEl.classList.remove('open');
+}
+sheetOverlay.addEventListener('click', closeSheet);
+document.getElementById('sheetCloseBtn').addEventListener('click', closeSheet);
+
+/* ---------- tool state & tab switching ---------- */
+const toolState = {
+  pdf2word:{file:null},
+  pdf2img:{file:null},
+  img2pdf:{files:[]},
+  merge:{files:[]},
+  split:{file:null}
+};
+const toolTitles = {
+  pdf2word:'PDF → Word', pdf2img:'PDF → Gambar', img2pdf:'Gambar → PDF', merge:'Gabung PDF', split:'Pisah PDF'
+};
+const toolConfig = {}; // filled by each module: {idle,ready,isReady,run}
+let currentTool = 'pdf2word';
+
+function refreshActionBar(){
+  const cfg = toolConfig[currentTool];
+  const btn = document.getElementById('mainActionBtn');
+  if(!cfg) return;
+  const ready = cfg.isReady();
+  btn.disabled = !ready;
+  btn.textContent = ready ? cfg.ready : cfg.idle;
+}
+document.getElementById('mainActionBtn').addEventListener('click', ()=>{
+  const cfg = toolConfig[currentTool];
+  if(cfg && cfg.isReady()) cfg.run();
+});
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool = btn.dataset.tool;
+    document.getElementById('scr-'+currentTool).classList.add('active');
+    document.getElementById('topbarTitle').textContent = toolTitles[currentTool];
+    refreshActionBar();
+  });
+});
+
+/* ---------- generic dropzone wiring ---------- */
+function wireDropzone(zoneId, inputId, onFiles){
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  zone.addEventListener('click', ()=>input.click());
+  input.addEventListener('change', ()=>{ if(input.files.length) onFiles(input.files); input.value=''; });
+  ['dragenter','dragover'].forEach(evt=>zone.addEventListener(evt, e=>{ e.preventDefault(); zone.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(evt=>zone.addEventListener(evt, e=>{ e.preventDefault(); zone.classList.remove('drag'); }));
+  zone.addEventListener('drop', e=>{ if(e.dataTransfer.files.length) onFiles(e.dataTransfer.files); });
+}
+function fileRow(f, {onRemove}){
+  const li = document.createElement('li');
+  li.innerHTML = `<div class="ficon">${ICONS.doc}</div>
+    <div class="fmeta"><div class="fname">${escapeHtml(f.name)}</div><div class="fsize">${fmtSize(f.size)}</div></div>
+    <div class="fbtns"></div>`;
+  if(onRemove){
+    const rm = document.createElement('button'); rm.className='rm'; rm.textContent='✕';
+    rm.onclick = onRemove;
+    li.querySelector('.fbtns').appendChild(rm);
+  }
+  return li;
+}
+function fileRowReorder(f, {onUp, onDown, onRemove}){
+  const li = fileRow(f, {onRemove});
+  const up = document.createElement('button'); up.textContent='↑'; up.onclick = onUp;
+  const down = document.createElement('button'); down.textContent='↓'; down.onclick = onDown;
+  li.querySelector('.fbtns').prepend(down);
+  li.querySelector('.fbtns').prepend(up);
+  return li;
+}
+
+/* =========================================================
+   1. PDF -> WORD
+   ========================================================= */
+(function(){
+  wireDropzone('dz-p2w','in-p2w', (files)=>{
+    toolState.pdf2word.file = files[0];
+    const ul = document.getElementById('list-p2w'); ul.innerHTML='';
+    ul.appendChild(fileRow(toolState.pdf2word.file, {onRemove:()=>{ toolState.pdf2word.file=null; ul.innerHTML=''; setStatus('status-p2w',''); refreshActionBar(); }}));
+    setStatus('status-p2w','');
+    refreshActionBar();
+  });
+  toolConfig.pdf2word = {
+    idle:'Pilih berkas PDF dahulu', ready:'Konversi ke Word',
+    isReady:()=>!!toolState.pdf2word.file,
+    run: async ()=>{
+      const file = toolState.pdf2word.file;
+      const btn = document.getElementById('mainActionBtn'); btn.disabled = true;
+      setStatus('status-p2w','Membaca berkas PDF…','loading');
+      try{
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+        let bodyHtml = '';
+        for(let p=1;p<=pdf.numPages;p++){
+          setStatus('status-p2w', `Mengekstrak teks halaman ${p} dari ${pdf.numPages}…`,'loading');
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          let lines=[], current=[], lastY=null;
+          content.items.forEach(item=>{
+            const y = item.transform[5];
+            if(lastY!==null && Math.abs(y-lastY)>2){ lines.push(current.join(' ')); current=[]; }
+            current.push(item.str); lastY=y;
+          });
+          if(current.length) lines.push(current.join(' '));
+          const paras = lines.filter(l=>l.trim().length).map(l=>`<p>${escapeHtml(l.trim())}</p>`).join('\n');
+          bodyHtml += paras || '<p>&nbsp;</p>';
+          if(p<pdf.numPages) bodyHtml += '<br clear="all" style="page-break-before:always">';
+        }
+        const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="utf-8"><title>${escapeHtml(baseName(file.name))}</title>
+        <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
+        <style>body{font-family:Calibri,Arial,sans-serif; font-size:12pt; line-height:1.4;} p{margin:0 0 10pt 0;}</style>
+        </head><body>${bodyHtml}</body></html>`;
+        const blob = new Blob(['\ufeff', doc], {type:'application/msword'});
+        const outName = baseName(file.name) + '.doc';
+        setStatus('status-p2w', `Selesai — ${pdf.numPages} halaman dikonversi.`);
+        downloadBlob(blob, outName);
+        openSheet({title:'Selesai!', sub:outName});
+      }catch(err){
+        console.error(err);
+        setStatus('status-p2w','Gagal membaca PDF ini. Pastikan tidak terkunci/terenkripsi.','err');
+      }finally{ btn.disabled=false; refreshActionBar(); }
+    }
+  };
+})();
+
+/* =========================================================
+   2. PDF -> IMAGE
+   ========================================================= */
+(function(){
+  wireDropzone('dz-p2i','in-p2i', (files)=>{
+    toolState.pdf2img.file = files[0];
+    const ul = document.getElementById('list-p2i'); ul.innerHTML='';
+    ul.appendChild(fileRow(toolState.pdf2img.file, {onRemove:()=>{ toolState.pdf2img.file=null; ul.innerHTML=''; setStatus('status-p2i',''); refreshActionBar(); }}));
+    setStatus('status-p2i','');
+    refreshActionBar();
+  });
+  toolConfig.pdf2img = {
+    idle:'Pilih berkas PDF dahulu', ready:'Ubah ke Gambar',
+    isReady:()=>!!toolState.pdf2img.file,
+    run: async ()=>{
+      const file = toolState.pdf2img.file;
+      const btn = document.getElementById('mainActionBtn'); btn.disabled = true;
+      setStatus('status-p2i','Membaca berkas PDF…','loading');
+      try{
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+        const grid = document.createElement('div'); grid.className='sheet-grid'; grid.style.display='grid';
+        for(let p=1;p<=pdf.numPages;p++){
+          setStatus('status-p2i', `Merender halaman ${p} dari ${pdf.numPages}…`,'loading');
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({scale:2});
+          const canvas = document.createElement('canvas');
+          canvas.width = viewport.width; canvas.height = viewport.height;
+          await page.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl; a.download = `${baseName(file.name)}-hal${p}.png`;
+          a.innerHTML = `<img src="${dataUrl}"><div class="lbl">Hal. ${p} ⇩</div>`;
+          grid.appendChild(a);
+        }
+        setStatus('status-p2i', `Selesai — ${pdf.numPages} gambar siap.`);
+        openSheet({title:'Selesai!', sub:`${pdf.numPages} gambar siap diunduh — ketuk tiap gambar`, gridNode:grid});
+      }catch(err){
+        console.error(err);
+        setStatus('status-p2i','Gagal membaca PDF ini.','err');
+      }finally{ btn.disabled=false; refreshActionBar(); }
+    }
+  };
+})();
+
+/* =========================================================
+   3. IMAGE -> PDF
+   ========================================================= */
+(function(){
+  function addFiles(fl){
+    toolState.img2pdf.files = toolState.img2pdf.files.concat(Array.from(fl));
+    renderList();
+  }
+  function renderList(){
+    const ul = document.getElementById('list-i2p'); ul.innerHTML='';
+    toolState.img2pdf.files.forEach((f,i)=>{
+      ul.appendChild(fileRow(f, {onRemove:()=>{ toolState.img2pdf.files.splice(i,1); renderList(); }}));
+    });
+    setStatus('status-i2p','');
+    refreshActionBar();
+  }
+  wireDropzone('dz-i2p','in-i2p', addFiles);
+  document.getElementById('cam-i2p').addEventListener('click', ()=>document.getElementById('in-i2p-cam').click());
+  document.getElementById('gal-i2p').addEventListener('click', ()=>document.getElementById('in-i2p').click());
+  document.getElementById('in-i2p-cam').addEventListener('change', (e)=>{ if(e.target.files.length) addFiles(e.target.files); e.target.value=''; });
+
+  toolConfig.img2pdf = {
+    idle:'Pilih gambar dahulu', ready:'Buat PDF',
+    isReady:()=>toolState.img2pdf.files.length>0,
+    run: async ()=>{
+      const files = toolState.img2pdf.files;
+      const btn = document.getElementById('mainActionBtn'); btn.disabled = true;
+      setStatus('status-i2p','Menyusun halaman…','loading');
+      try{
+        const { jsPDF } = window.jspdf;
+        let doc = null;
+        for(let i=0;i<files.length;i++){
+          setStatus('status-i2p', `Menambahkan gambar ${i+1} dari ${files.length}…`,'loading');
+          const f = files[i];
+          const dataUrl = await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); });
+          const img = await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=dataUrl; });
+          const orientation = img.width >= img.height ? 'l' : 'p';
+          if(!doc){ doc = new jsPDF({unit:'pt', format:'a4', orientation}); }
+          else{ doc.addPage('a4', orientation); }
+          const pageW = doc.internal.pageSize.getWidth(), pageH = doc.internal.pageSize.getHeight();
+          const margin = 24, maxW = pageW-margin*2, maxH = pageH-margin*2;
+          const ratio = Math.min(maxW/img.width, maxH/img.height);
+          const w = img.width*ratio, h = img.height*ratio;
+          const x = (pageW-w)/2, y = (pageH-h)/2;
+          const fmt = f.type.includes('png') ? 'PNG' : 'JPEG';
+          doc.addImage(dataUrl, fmt, x, y, w, h);
+        }
+        const blob = doc.output('blob');
+        const outName = 'gambar-ke-pdf.pdf';
+        setStatus('status-i2p', `Selesai — ${files.length} gambar digabung.`);
+        downloadBlob(blob, outName);
+        openSheet({title:'Selesai!', sub:outName});
+      }catch(err){
+        console.error(err);
+        setStatus('status-i2p','Gagal membuat PDF dari gambar ini.','err');
+      }finally{ btn.disabled=false; refreshActionBar(); }
+    }
+  };
+})();
+
+/* =========================================================
+   4. MERGE PDF
+   ========================================================= */
+(function(){
+  function addFiles(fl){
+    toolState.merge.files = toolState.merge.files.concat(Array.from(fl));
+    renderList();
+  }
+  function renderList(){
+    const ul = document.getElementById('list-mg'); ul.innerHTML='';
+    toolState.merge.files.forEach((f,i)=>{
+      ul.appendChild(fileRowReorder(f, {
+        onUp:()=>{ if(i>0){ [toolState.merge.files[i-1],toolState.merge.files[i]]=[toolState.merge.files[i],toolState.merge.files[i-1]]; renderList(); } },
+        onDown:()=>{ if(i<toolState.merge.files.length-1){ [toolState.merge.files[i+1],toolState.merge.files[i]]=[toolState.merge.files[i],toolState.merge.files[i+1]]; renderList(); } },
+        onRemove:()=>{ toolState.merge.files.splice(i,1); renderList(); }
+      }));
+    });
+    setStatus('status-mg','');
+    refreshActionBar();
+  }
+  wireDropzone('dz-mg','in-mg', addFiles);
+  toolConfig.merge = {
+    idle:'Pilih minimal dua PDF', ready:'Gabungkan',
+    isReady:()=>toolState.merge.files.length>=2,
+    run: async ()=>{
+      const files = toolState.merge.files;
+      const btn = document.getElementById('mainActionBtn'); btn.disabled = true;
+      setStatus('status-mg','Menggabungkan berkas…','loading');
+      try{
+        const { PDFDocument } = PDFLib;
+        const merged = await PDFDocument.create();
+        for(let i=0;i<files.length;i++){
+          setStatus('status-mg', `Menyalin halaman dari berkas ${i+1} dari ${files.length}…`,'loading');
+          const bytes = await files[i].arrayBuffer();
+          const donor = await PDFDocument.load(bytes);
+          const pages = await merged.copyPages(donor, donor.getPageIndices());
+          pages.forEach(p=>merged.addPage(p));
+        }
+        const bytes = await merged.save();
+        const blob = new Blob([bytes], {type:'application/pdf'});
+        setStatus('status-mg', `Selesai — ${files.length} berkas digabung.`);
+        downloadBlob(blob, 'gabungan.pdf');
+        openSheet({title:'Selesai!', sub:'gabungan.pdf'});
+      }catch(err){
+        console.error(err);
+        setStatus('status-mg','Gagal menggabungkan berkas ini.','err');
+      }finally{ btn.disabled=false; refreshActionBar(); }
+    }
+  };
+})();
+
+/* =========================================================
+   5. SPLIT PDF
+   ========================================================= */
+(function(){
+  wireDropzone('dz-sp','in-sp', (files)=>{
+    toolState.split.file = files[0];
+    const ul = document.getElementById('list-sp'); ul.innerHTML='';
+    ul.appendChild(fileRow(toolState.split.file, {onRemove:()=>{ toolState.split.file=null; ul.innerHTML=''; setStatus('status-sp',''); refreshActionBar(); }}));
+    setStatus('status-sp','');
+    refreshActionBar();
+  });
+  const chk = document.getElementById('chk-sp');
+  const rangeRow = document.getElementById('range-sp');
+  chk.addEventListener('change', ()=>{ rangeRow.style.display = chk.checked ? 'none' : 'flex'; });
+
+  toolConfig.split = {
+    idle:'Pilih berkas PDF dahulu', ready:'Pisahkan',
+    isReady:()=>!!toolState.split.file,
+    run: async ()=>{
+      const file = toolState.split.file;
+      const btn = document.getElementById('mainActionBtn'); btn.disabled = true;
+      setStatus('status-sp','Membaca berkas PDF…','loading');
+      try{
+        const { PDFDocument } = PDFLib;
+        const bytes = await file.arrayBuffer();
+        const src = await PDFDocument.load(bytes);
+        const total = src.getPageCount();
+
+        if(chk.checked){
+          const grid = document.createElement('div'); grid.className='sheet-grid'; grid.style.display='grid';
+          for(let i=0;i<total;i++){
+            setStatus('status-sp', `Memisahkan halaman ${i+1} dari ${total}…`,'loading');
+            const out = await PDFDocument.create();
+            const [p] = await out.copyPages(src, [i]);
+            out.addPage(p);
+            const outBytes = await out.save();
+            const blob = new Blob([outBytes], {type:'application/pdf'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `${baseName(file.name)}-hal${i+1}.pdf`;
+            a.className = 'plain';
+            a.innerHTML = `📄`;
+            a.appendChild(Object.assign(document.createElement('div'), {className:'lbl', textContent:'Hal. '+(i+1)}));
+            grid.appendChild(a);
+          }
+          setStatus('status-sp', `Selesai — ${total} berkas terpisah.`);
+          openSheet({title:'Selesai!', sub:`${total} berkas siap diunduh — ketuk tiap ikon`, gridNode:grid});
+        } else {
+          let from = parseInt(document.getElementById('from-sp').value,10) || 1;
+          let to = parseInt(document.getElementById('to-sp').value,10) || total;
+          from = Math.max(1, Math.min(from, total));
+          to = Math.max(from, Math.min(to, total));
+          const indices = [];
+          for(let i=from-1;i<=to-1;i++) indices.push(i);
+          const out = await PDFDocument.create();
+          const pages = await out.copyPages(src, indices);
+          pages.forEach(p=>out.addPage(p));
+          const outBytes = await out.save();
+          const blob = new Blob([outBytes], {type:'application/pdf'});
+          const outName = `${baseName(file.name)}-hal${from}-${to}.pdf`;
+          setStatus('status-sp', `Selesai — halaman ${from} sampai ${to}.`);
+          downloadBlob(blob, outName);
+          openSheet({title:'Selesai!', sub:outName});
+        }
+      }catch(err){
+        console.error(err);
+        setStatus('status-sp','Gagal memproses PDF ini.','err');
+      }finally{ btn.disabled=false; refreshActionBar(); }
+    }
+  };
+})();
+
+refreshActionBar();
+</script>
+</body>
+</html>
